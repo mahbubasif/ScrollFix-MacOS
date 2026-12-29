@@ -1,16 +1,23 @@
 #!/bin/zsh
 # Builds ScrollFix.app into ./build. Pass --install to copy it to /Applications and launch it.
+# release.sh overrides APP (where to build) and ARCHS (which Macs to build for).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP=build/ScrollFix.app
+APP="${APP:-build/ScrollFix.app}"
+ARCHS="${ARCHS:-$(uname -m)}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O \
-  -target "$(uname -m)-apple-macos13.0" \
-  -framework Cocoa -framework ApplicationServices -framework ServiceManagement \
-  Sources/main.swift -o "$APP/Contents/MacOS/ScrollFix"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+for arch in ${=ARCHS}; do
+  swiftc -O \
+    -target "$arch-apple-macos13.0" \
+    -framework Cocoa -framework ApplicationServices -framework CoreVideo -framework ServiceManagement \
+    Sources/*.swift -o "$TMP/$arch"
+done
+lipo -create "$TMP"/* -output "$APP/Contents/MacOS/ScrollFix"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -22,8 +29,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.scrollfix.app</string>
   <key>CFBundleExecutable</key><string>ScrollFix</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
